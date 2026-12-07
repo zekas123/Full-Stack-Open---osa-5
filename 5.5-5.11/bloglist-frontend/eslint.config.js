@@ -29,7 +29,7 @@ export default [
         { allowConstantExport: true }
       ],
       indent: ['error', 2],
-      'linebreak-style': ['windows'],
+      'linebreak-style': ['error', 'windows'],
       quotes: ['error', 'single'],
       semi: ['error', 'never'],
       eqeqeq: 'error',

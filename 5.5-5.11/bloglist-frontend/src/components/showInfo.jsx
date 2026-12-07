@@ -1,7 +1,11 @@
-import likeBlog from "./LikeBlog"
-import removeBlog from "./removeBlog"
+import likeBlog from './LikeBlog'
+import removeBlog from './removeBlog'
 
-const ShowInfo = ({ blog, updateBlog, setBlogs }) => {
+const ShowInfo = ({ blog, updateBlog, setBlogs, user }) => {
+  const isOwner = Boolean(user) && Boolean(blog.user) && (
+    blog.user.id === user.id || blog.user.username === user.username
+  )
+
   return (
     <div>
       <p>URL: {blog.url}</p>
@@ -10,9 +14,11 @@ const ShowInfo = ({ blog, updateBlog, setBlogs }) => {
         <button onClick={() => likeBlog(blog, updateBlog)}>
           like
         </button>
-      </p> 
+      </p>
       <p>Added by: {blog.user?.name || blog.user?.username}</p>
-      <button onClick={() => removeBlog(blog, setBlogs)}>remove</button>
+      {isOwner && (
+        <button onClick={() => removeBlog(blog, setBlogs)}>remove</button>
+      )}
     </div>
   )
 }

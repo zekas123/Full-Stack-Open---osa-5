@@ -6,15 +6,14 @@ import blogService from './services/blogs'
 import LoginForm from './log_win'
 import Message from './components/erors'
 import ShowInfo from './components/showInfo'
-import SortByLikes from './components/sortedBlogs'
 
 const blogStyle = {
-    paddingTop: 10,
-    paddingLeft: 2,
-    border: 'solid',
-    borderWidth: 1,
-    marginBottom: 5
-  }
+  paddingTop: 10,
+  paddingLeft: 2,
+  border: 'solid',
+  borderWidth: 1,
+  marginBottom: 5
+}
 
 
 const App = () => {
@@ -60,7 +59,7 @@ const App = () => {
   const handleCreateBlog = async (blogObject) => {
     try {
       const newBlog = await blogService.create(blogObject)
-      setBlogs(blogs.concat(newBlog))
+      setBlogs(currentBlogs => currentBlogs.concat(newBlog))
 
       blogFormRef.current.toggleVisibility()
 
@@ -72,8 +71,12 @@ const App = () => {
   }
 
   const handleUpdateBlog = (updatedBlog) => {
-    setBlogs(blogs.map(blog => blog.id === updatedBlog.id ? updatedBlog : blog))
+    setBlogs(currentBlogs => currentBlogs.map(blog =>
+      blog.id === updatedBlog.id ? updatedBlog : blog
+    ))
   }
+
+  const blogsByLikes = [...blogs].sort((a, b) => (b.likes || 0) - (a.likes || 0))
 
   return (
     <div>
@@ -89,18 +92,22 @@ const App = () => {
             <button type="button" onClick={handleLogout}>logout</button>
           </div>
 
-          <Togglable buttonLabel="new blog" ref={blogFormRef}>
+          <Togglable buttonLabel="create new blog" ref={blogFormRef}>
             <BlogForm createBlog={handleCreateBlog} />
           </Togglable>
-          <p>Sorted by <button onClick={() => SortByLikes(blogs, setBlogs)}>likes</button></p> 
-          {blogs.map(blog => (
-              <div key={blog.id} style={blogStyle}>
-                <Blog blog={blog} />
-                <Togglable buttonLabel="view">
-                    <ShowInfo blog={blog} updateBlog={handleUpdateBlog} setBlogs={setBlogs} />
-                </Togglable>
-              </div>
-            ))}
+          {blogsByLikes.map(blog => (
+            <div key={blog.id} style={blogStyle}>
+              <Blog blog={blog} />
+              <Togglable buttonLabel="view">
+                <ShowInfo
+                  blog={blog}
+                  updateBlog={handleUpdateBlog}
+                  setBlogs={setBlogs}
+                  user={user}
+                />
+              </Togglable>
+            </div>
+          ))}
         </div>
       )}
     </div>
