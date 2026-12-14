@@ -35,14 +35,23 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
 
-  /* Автоматически поднимаем фронтенд перед запуском тестов */
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    cwd: '../bloglist-frontend',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
+  /* Автоматически поднимаем бэкенд и фронтенд перед запуском тестов */
+  webServer: [
+    {
+      command: 'npm start',
+      url: 'http://localhost:3003/api/health',
+      cwd: '../backend',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      cwd: '../bloglist-frontend',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+  ],
 
   /* Configure projects for major browsers */
   projects: [

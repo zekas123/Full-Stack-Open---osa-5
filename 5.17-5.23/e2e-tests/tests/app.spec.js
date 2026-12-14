@@ -1,37 +1,52 @@
 const { test, expect } = require('@playwright/test')
 
-const TEST_USER = {
+const BACKEND = 'http://localhost:3003'
+const FRONTEND = 'http://localhost:5173'
+
+const mainUser = {
   name: 'Matti Luukkainen',
   username: 'mluukkai',
-  password: 'salainen'
-}
-const TEST_USER2 = {
-  name: 'Test User',
-  username: 'testuser',
-  password: 'testpassword'
+  password: 'salainen',
 }
 
-async function login(page, { username, password }) {
+const otherUser = {
+  name: 'Toinen Käyttäjä',
+  username: 'toinen',
+  password: 'salasana',
+}
+
+const login = async (page, username, password) => {
   await page.locator('input[type="text"]').fill(username)
   await page.locator('input[type="password"]').fill(password)
   await page.getByRole('button', { name: 'login' }).click()
 }
 
-async function createBlog(page, { title, author, url }) {
+const logout = async (page) => {
+  await page.getByRole('button', { name: 'logout' }).click()
+}
+
+const createBlog = async (page, { title, author, url }) => {
   await page.getByRole('button', { name: 'create new blog' }).click()
+
   await page.getByPlaceholder('write title here').fill(title)
   await page.getByPlaceholder('write author here').fill(author)
   await page.getByPlaceholder('write url here').fill(url)
+
   await page.getByRole('button', { name: 'create' }).click()
 }
 
+const blogByTitle = (page, title) =>
+  page.locator('.blog').filter({ hasText: title })
+
 test.describe('Blog app', () => {
   test.beforeEach(async ({ page, request }) => {
-    await request.post('http://localhost:3003/api/testing/reset')
-    await request.post('http://localhost:3003/api/users', {
-      data: TEST_USER
-    })
-    await page.goto('http://localhost:5173')
+    const reset = await request.post(`${BACKEND}/api/testing/reset`)
+    expect(reset.ok()).toBeTruthy()
+
+    const createdUser = await request.post(`${BACKEND}/api/users`, { data: mainUser })
+    expect(createdUser.ok()).toBeTruthy()
+
+    await page.goto(FRONTEND)
   })
 
   test('Login form is shown', async ({ page }) => {
@@ -39,136 +54,122 @@ test.describe('Blog app', () => {
     await expect(page.getByRole('button', { name: 'login' })).toBeVisible()
   })
 
-  test.describe('login', () => {
+  test.describe('Login', () => {
     test('succeeds with correct credentials', async ({ page }) => {
-      await login(page, TEST_USER)
+      await login(page, mainUser.username, mainUser.password)
+
       await expect(page.getByText('blogs')).toBeVisible()
+      await expect(page.getByText(`${mainUser.name} logged in`)).toBeVisible()
     })
 
     test('fails with wrong credentials', async ({ page }) => {
-      await login(page, { username: TEST_USER.username, password: 'wrongpassword' })
+      await login(page, mainUser.username, 'wrongpassword')
+
       await expect(page.getByText('Wrong username or password')).toBeVisible()
+      await expect(page.getByText('blogs')).toHaveCount(0)
     })
   })
 
   test.describe('When logged in', () => {
     test.beforeEach(async ({ page }) => {
-      await login(page, TEST_USER)
+      await login(page, mainUser.username, mainUser.password)
     })
 
     test('a new blog can be created', async ({ page }) => {
-      const title = `Created Blog ${Date.now()}`
-      await createBlog(page, {
-        title,
-        author: 'Test Blog Author',
-        url: 'http://testblog.com'
-      })
+      const blog = { title: 'Testiblogi', author: 'Testaaja', url: 'http://testi.fi' }
 
-      const blog = page.locator('.blog').filter({ hasText: title })
-      await expect(blog).toHaveCount(1)
-      await expect(blog).toContainText('Test Blog Author')
-      await blog.getByRole('button', { name: 'view' }).click()
-      await expect(blog).toContainText('http://testblog.com')
+      await createBlog(page, blog)
+
+      await expect(blogByTitle(page, blog.title)).toBeVisible()
+      await expect(blogByTitle(page, blog.title)).toContainText(blog.author)
+      await expect(
+        page.getByText(`a new blog '${blog.title}' by ${blog.author} added`)
+      ).toBeVisible()
     })
 
     test('a blog can be liked', async ({ page }) => {
-      const title = `Liked Blog ${Date.now()}`
-      await createBlog(page, {
-        title,
-        author: 'Test Blog Author',
-        url: 'http://testblog.com'
+      const blog = { title: 'Tykkäysblogi', author: 'Testaaja', url: 'http://tykkays.fi' }
+
+      await createBlog(page, blog)
+
+      const blogElement = blogByTitle(page, blog.title)
+      await blogElement.getByRole('button', { name: 'view' }).click()
+      await expect(blogElement).toContainText('likes 0')
+
+      await blogElement.getByRole('button', { name: 'like' }).click()
+      await expect(blogElement).toContainText('likes 1')
+
+      await blogElement.getByRole('button', { name: 'like' }).click()
+      await expect(blogElement).toContainText('likes 2')
+    })
+
+    test('the creator can delete their blog', async ({ page }) => {
+      const blog = { title: 'Poistettava blogi', author: 'Testaaja', url: 'http://poisto.fi' }
+
+      await createBlog(page, blog)
+
+      const blogElement = blogByTitle(page, blog.title)
+      await blogElement.getByRole('button', { name: 'view' }).click()
+
+      page.on('dialog', async (dialog) => {
+        expect(dialog.type()).toBe('confirm')
+        await dialog.accept()
       })
 
-      const blog = page.locator('.blog').filter({ hasText: title })
-      await expect(blog).toHaveCount(1)
-      await blog.getByRole('button', { name: 'view' }).click()
-      await expect(blog).toContainText('likes 0')
+      await blogElement.getByRole('button', { name: 'remove' }).click()
 
-      await blog.getByRole('button', { name: 'like' }).click()
-      await expect(blog).toContainText('likes 1')
-    })
-    test('a blog can be removed', async ({ page }) => {
-    const title = `Removed Blog ${Date.now()}`
-    await createBlog(page, {
-        title,
-        author: 'Test Blog Author',
-        url: 'http://testblog.com'
+      await expect(blogByTitle(page, blog.title)).toHaveCount(0)
     })
 
-    const blog = page.locator('.blog').filter({ hasText: title })
-    await expect(blog).toHaveCount(1)
-    await blog.getByRole('button', { name: 'view' }).click()
+    test('only the creator sees the remove button', async ({ page, request }) => {
+      const blog = { title: 'Toisen blogi', author: 'Testaaja', url: 'http://toinen.fi' }
 
-    page.once('dialog', async (dialog) => {
-        expect(dialog.type()).toBe('confirm')
-        expect(dialog.message()).toContain('Remove blog')
-        await dialog.accept()
-    })
-    await blog.getByRole('button', { name: /remove|delete/i }).click()
-    await expect(blog).toHaveCount(0)
-    })
-    
-    test('only creator can see remove button', async ({ page, request }) => {
-    const title = `Private Blog ${Date.now()}`
+      await createBlog(page, blog)
 
-    await request.post('http://localhost:3003/api/users', {
-        data: TEST_USER2
-    })
+      // Luonut käyttäjä näkee poistonapin
+      const blogElement = blogByTitle(page, blog.title)
+      await blogElement.getByRole('button', { name: 'view' }).click()
+      await expect(blogElement.getByRole('button', { name: 'remove' })).toBeVisible()
 
-    await createBlog(page, {
-        title,
-        author: 'Matti Luukkainen',
-        url: 'http://example.com'
+      await logout(page)
+
+      // Toinen käyttäjä ei näe poistonappia
+      const createdUser = await request.post(`${BACKEND}/api/users`, { data: otherUser })
+      expect(createdUser.ok()).toBeTruthy()
+
+      await login(page, otherUser.username, otherUser.password)
+
+      const otherView = blogByTitle(page, blog.title)
+      await otherView.getByRole('button', { name: 'view' }).click()
+      await expect(otherView).toContainText(blog.url)
+      await expect(otherView.getByRole('button', { name: 'remove' })).toHaveCount(0)
     })
 
-    await page.getByRole('button', { name: 'logout' }).click()
-    await login(page, TEST_USER2)
+    test('blogs are sorted by likes, most liked first', async ({ page, request }) => {
+      const loginResponse = await request.post(`${BACKEND}/api/login`, {
+        data: { username: mainUser.username, password: mainUser.password },
+      })
+      expect(loginResponse.ok()).toBeTruthy()
 
-    const blog = page.locator('.blog').filter({ hasText: title })
-    await expect(blog).toHaveCount(1)
-    await blog.getByRole('button', { name: 'view' }).click()
-    await expect(blog.getByRole('button', { name: /remove|delete/i })).toHaveCount(0)
+      const { token } = await loginResponse.json()
+      const headers = { Authorization: `Bearer ${token}` }
+
+      const blogs = [
+        { title: 'Vähiten tykkäyksiä', author: 'A', url: 'http://a.fi', likes: 1 },
+        { title: 'Eniten tykkäyksiä', author: 'B', url: 'http://b.fi', likes: 7 },
+        { title: 'Keskimmäinen', author: 'C', url: 'http://c.fi', likes: 4 },
+      ]
+
+      for (const blog of blogs) {
+        const response = await request.post(`${BACKEND}/api/blogs`, { headers, data: blog })
+        expect(response.ok()).toBeTruthy()
+      }
+
+      await page.reload()
+
+      await expect(page.locator('.blog').nth(0)).toContainText('Eniten tykkäyksiä')
+      await expect(page.locator('.blog').nth(1)).toContainText('Keskimmäinen')
+      await expect(page.locator('.blog').nth(2)).toContainText('Vähiten tykkäyksiä')
     })
-    test('blogs are ordered by likes', async ({ page }) => {
-  const runId = Date.now()
-  const blogs = [
-    { title: `Blog 1 ${runId}`, author: 'Author 1', url: 'http://example.com/1', likes: 1 },
-    { title: `Blog 2 ${runId}`, author: 'Author 2', url: 'http://example.com/2', likes: 3 },
-    { title: `Blog 3 ${runId}`, author: 'Author 3', url: 'http://example.com/3', likes: 2 }
-  ]
-
-  for (const blogData of blogs) {
-    await createBlog(page, blogData)
-
-    const blog = page.locator('.blog').filter({ hasText: blogData.title })
-    await expect(blog).toHaveCount(1)
-    await blog.getByRole('button', { name: 'view' }).click()
-
-    for (let i = 0; i < blogData.likes; i++) {
-      await blog.getByRole('button', { name: /like/i }).click()
-      await expect(blog).toContainText(`likes ${i + 1}`)
-    }
-  }
-
-  const allBlogs = page.locator('.blog')
-  const count = await allBlogs.count()
-  const renderedLikes = []
-
-  for (let i = 0; i < count; i++) {
-    const text = await allBlogs.nth(i).innerText()
-    const match = text.match(/likes\s+(\d+)/i)
-    if (match) {
-      renderedLikes.push(Number(match[1]))
-    }
-  }
-
-  expect(renderedLikes.length).toBeGreaterThanOrEqual(3)
-
-  for (let i = 0; i < renderedLikes.length - 1; i++) {
-    expect(renderedLikes[i]).toBeGreaterThanOrEqual(renderedLikes[i + 1])
-  }
+  })
 })
-
-})
-})
-    

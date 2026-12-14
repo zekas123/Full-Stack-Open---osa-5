@@ -6,6 +6,7 @@ const app = express()
 const blogsRouter = require('./controllers/blogs')
 const usersRouter = require('./controllers/users')
 const loginRouter = require('./controllers/login')
+const testingRouter = require('./controllers/testing')
 const meRouter = require('./controllers/me')
 const tokenExtractor = require('./middleware/tokenExtractor')
 const errorHandler = require('./middleware/errorHandler')
@@ -63,6 +64,11 @@ app.get('/api/health', (request, response) => {
 app.use('/api/blogs', blogsRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/login', loginRouter)
+
+// Testikäyttöön: tietokannan nollaus E2E-testejä varten (ei tuotannossa).
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api/testing', testingRouter)
+}
 app.use('/api/me', meRouter)
 
 app.use((request, response) => {
