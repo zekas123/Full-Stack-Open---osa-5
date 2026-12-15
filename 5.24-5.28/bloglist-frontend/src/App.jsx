@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import Blog from './components/Blog'
 import BlogView from './components/BlogView'
 import BlogForm from './components/BlogForm'
-import Togglable from './components/Togglable'
 import blogService from './services/blogs'
 import LoginForm from './log_win'
 import Message from './components/erors'
@@ -15,7 +14,6 @@ const App = () => {
   const [user, setUser] = useState(null)
   const [message, setMessage] = useState(null)
 
-  const blogFormRef = useRef()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -57,9 +55,8 @@ const App = () => {
       const newBlog = await blogService.create(blogObject)
       setBlogs(currentBlogs => currentBlogs.concat(newBlog))
 
-      blogFormRef.current.toggleVisibility()
-
       showMessage(`a new blog '${newBlog.title}' by ${newBlog.author || 'unknown'} added`)
+      navigate('/')
     } catch (error) {
       console.error('Error creating blog:', error)
       showMessage('Failed to create blog')
@@ -85,6 +82,7 @@ const App = () => {
 
       <nav>
         <Link style={padding} to="/">blogs</Link>
+        {user && <Link style={padding} to="/create">create new</Link>}
         {user
           ? (
             <span>
@@ -100,12 +98,6 @@ const App = () => {
           <div>
             <h2>blogs</h2>
 
-            {user && (
-              <Togglable buttonLabel="create new blog" ref={blogFormRef}>
-                <BlogForm createBlog={handleCreateBlog} />
-              </Togglable>
-            )}
-
             {blogsByLikes.map(blog => (
               <Blog key={blog.id} blog={blog} />
             ))}
@@ -119,6 +111,12 @@ const App = () => {
             handleLike={handleLike}
             handleDelete={handleDelete}
           />
+        } />
+
+        <Route path="/create" element={
+          user
+            ? <BlogForm createBlog={handleCreateBlog} />
+            : <Navigate to="/login" replace />
         } />
 
         <Route path="/login" element={

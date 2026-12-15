@@ -29,7 +29,9 @@ const BlogView = ({ blogs, user, handleLike, handleDelete }) => {
 
       <div>
         likes {blog.likes}{' '}
-        {user && <button onClick={() => handleLike(blog)}>like</button>}
+        {user && !isOwner && (
+          <button onClick={() => handleLike(blog)}>like</button>
+        )}
       </div>
 
       <div>added by {blog.user?.name || blog.user?.username}</div>
