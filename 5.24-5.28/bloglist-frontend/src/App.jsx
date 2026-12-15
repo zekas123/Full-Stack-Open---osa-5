@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import Blog from './components/Blog'
+import BlogView from './components/BlogView'
 import BlogForm from './components/BlogForm'
 import Togglable from './components/Togglable'
 import blogService from './services/blogs'
@@ -87,7 +88,7 @@ const App = () => {
         {user
           ? (
             <span>
-              <span>{user.name || user.username} logged in</span>{' '}
+              
               <button type="button" onClick={handleLogout}>logout</button>
             </span>
           )
@@ -106,15 +107,18 @@ const App = () => {
             )}
 
             {blogsByLikes.map(blog => (
-              <Blog
-                key={blog.id}
-                blog={blog}
-                currentUser={user}
-                handleLike={handleLike}
-                handleDelete={handleDelete}
-              />
+              <Blog key={blog.id} blog={blog} />
             ))}
           </div>
+        } />
+
+        <Route path="/blogs/:id" element={
+          <BlogView
+            blogs={blogs}
+            user={user}
+            handleLike={handleLike}
+            handleDelete={handleDelete}
+          />
         } />
 
         <Route path="/login" element={

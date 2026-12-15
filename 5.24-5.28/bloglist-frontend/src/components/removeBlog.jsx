@@ -6,15 +6,17 @@ const removeBlog = async (blog, setBlogs) => {
   )
 
   if (!confirmDelete) {
-    return
+    return false
   }
 
   try {
     await blogService.remove(blog.id)
     setBlogs(prevBlogs => prevBlogs.filter(b => b.id !== blog.id))
+    return true
   } catch (error) {
     console.error('Failed to delete blog:', error)
     alert('Failed to delete the blog. Make sure you are authorized.')
+    return false
   }
 }
 

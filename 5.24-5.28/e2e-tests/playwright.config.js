@@ -38,7 +38,7 @@ export default defineConfig({
   /* Автоматически поднимаем бэкенд и фронтенд перед запуском тестов */
   webServer: [
     {
-      command: 'npm start',
+      command: 'node index.js',
       url: 'http://localhost:3003/api/health',
       cwd: '../backend',
       reuseExistingServer: !process.env.CI,

@@ -40,6 +40,11 @@ const createBlog = async (page, { title, author, url }) => {
 const blogByTitle = (page, title) =>
   page.locator('.blog').filter({ hasText: title })
 
+const openBlog = async (page, title) => {
+  await blogByTitle(page, title).getByRole('link').click()
+  await expect(page.getByRole('heading', { name: new RegExp(title) })).toBeVisible()
+}
+
 test.describe('Blog app', () => {
   test.beforeEach(async ({ page, request }) => {
     const reset = await request.post(`${BACKEND}/api/testing/reset`)
@@ -77,7 +82,6 @@ test.describe('Blog app', () => {
       await login(page, mainUser.username, mainUser.password)
 
       await expect(page.getByRole('heading', { name: 'blogs' })).toBeVisible()
-      await expect(page.getByText(`${mainUser.name} logged in`)).toBeVisible()
       await expect(page.getByRole('button', { name: 'logout' })).toBeVisible()
     })
 
@@ -115,37 +119,60 @@ test.describe('Blog app', () => {
       ).toBeVisible()
     })
 
+    test('a single blog can be opened from the list', async ({ page }) => {
+      const blog = { title: 'Yksittäinen blogi', author: 'Testaaja', url: 'http://yksi.fi' }
+
+      await createBlog(page, blog)
+      await openBlog(page, blog.title)
+
+      const view = page.locator('.blogView')
+      await expect(view).toContainText(blog.url)
+      await expect(view).toContainText('likes 0')
+      await expect(view).toContainText(`added by ${mainUser.name}`)
+    })
+
     test('a blog can be liked', async ({ page }) => {
       const blog = { title: 'Tykkäysblogi', author: 'Testaaja', url: 'http://tykkays.fi' }
 
       await createBlog(page, blog)
+      await openBlog(page, blog.title)
 
-      const blogElement = blogByTitle(page, blog.title)
-      await blogElement.getByRole('button', { name: 'view' }).click()
-      await expect(blogElement).toContainText('likes 0')
+      const view = page.locator('.blogView')
+      await expect(view).toContainText('likes 0')
 
-      await blogElement.getByRole('button', { name: 'like' }).click()
-      await expect(blogElement).toContainText('likes 1')
+      await view.getByRole('button', { name: 'like' }).click()
+      await expect(view).toContainText('likes 1')
 
-      await blogElement.getByRole('button', { name: 'like' }).click()
-      await expect(blogElement).toContainText('likes 2')
+      await view.getByRole('button', { name: 'like' }).click()
+      await expect(view).toContainText('likes 2')
+    })
+
+    test('only logged in users can like a blog', async ({ page }) => {
+      const blog = { title: 'Anonyymi blogi', author: 'Testaaja', url: 'http://anonyymi.fi' }
+
+      await createBlog(page, blog)
+      await logout(page)
+
+      await openBlog(page, blog.title)
+
+      await expect(page.locator('.blogView')).toContainText('likes 0')
+      await expect(page.getByRole('button', { name: 'like' })).toHaveCount(0)
     })
 
     test('the creator can delete their blog', async ({ page }) => {
       const blog = { title: 'Poistettava blogi', author: 'Testaaja', url: 'http://poisto.fi' }
 
       await createBlog(page, blog)
-
-      const blogElement = blogByTitle(page, blog.title)
-      await blogElement.getByRole('button', { name: 'view' }).click()
+      await openBlog(page, blog.title)
 
       page.on('dialog', async (dialog) => {
         expect(dialog.type()).toBe('confirm')
         await dialog.accept()
       })
 
-      await blogElement.getByRole('button', { name: 'remove' }).click()
+      await page.getByRole('button', { name: 'remove' }).click()
 
+      await expect(page.getByRole('heading', { name: 'blogs' })).toBeVisible()
       await expect(blogByTitle(page, blog.title)).toHaveCount(0)
     })
 
@@ -155,9 +182,8 @@ test.describe('Blog app', () => {
       await createBlog(page, blog)
 
       // Luonut käyttäjä näkee poistonapin
-      const blogElement = blogByTitle(page, blog.title)
-      await blogElement.getByRole('button', { name: 'view' }).click()
-      await expect(blogElement.getByRole('button', { name: 'remove' })).toBeVisible()
+      await openBlog(page, blog.title)
+      await expect(page.getByRole('button', { name: 'remove' })).toBeVisible()
 
       await logout(page)
 
@@ -167,10 +193,9 @@ test.describe('Blog app', () => {
 
       await login(page, otherUser.username, otherUser.password)
 
-      const otherView = blogByTitle(page, blog.title)
-      await otherView.getByRole('button', { name: 'view' }).click()
-      await expect(otherView).toContainText(blog.url)
-      await expect(otherView.getByRole('button', { name: 'remove' })).toHaveCount(0)
+      await openBlog(page, blog.title)
+      await expect(page.locator('.blogView')).toContainText(blog.url)
+      await expect(page.getByRole('button', { name: 'remove' })).toHaveCount(0)
     })
 
     test('blogs are sorted by likes, most liked first', async ({ page, request }) => {
